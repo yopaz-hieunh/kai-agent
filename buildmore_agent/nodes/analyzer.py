@@ -19,11 +19,11 @@ class AnalyzerOutput(BaseModel):
         description="Standalone, clear query rewritten from the user's latest query, retaining relevant entities."
     )
     next_agents: List[str] = Field(
-        description="List of required expert agents. Choose from: 'personnel_agent', 'safety_agent', 'rag_agent'. Return an empty list [] if only general conversation or greeting."
+        description="List of required expert agents. Choose from: 'personnel_agent', 'doc_agent', 'rag_agent'. Return an empty list [] if only general conversation or greeting."
     )
 
 
-def analyzer_node(state: AgentState, config: RunnableConfig = None):
+async def analyzer_node(state: AgentState, config: RunnableConfig = None):
     # Determine current date
     current_date = state.get(
         "current_date") or datetime.now().strftime("%Y-%m-%d")
@@ -96,7 +96,7 @@ def analyzer_node(state: AgentState, config: RunnableConfig = None):
     messages = [SystemMessage(content=system_content)] + sliding_messages
 
     start_time = time.time()
-    response = structured_llm.invoke(messages, config=config)
+    response = await structured_llm.ainvoke(messages, config=config)
     duration = time.time() - start_time
 
     parsed = response["parsed"]
@@ -120,6 +120,5 @@ def analyzer_node(state: AgentState, config: RunnableConfig = None):
             "output_tokens": output_tokens,
             "duration": round(duration, 2)
         }],
-        # Trả về tin nhắn mới nếu có dịch âm thanh, ngược lại trả về danh sách rỗng để tránh trùng lặp tin nhắn
         "messages": [messages_list[-1]] if transcription_text else []
     }

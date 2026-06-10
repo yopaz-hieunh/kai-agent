@@ -20,7 +20,7 @@ def print_premium_header(title):
     print(f" \033[1;95m🚀 {title.upper()} 🚀\033[0m")
     print_separator()
 
-def main():
+async def main():
     # Load .env file
     load_dotenv()
     
@@ -93,7 +93,7 @@ def main():
             
             current_state = state.copy()
             
-            for event in graph.stream(state, config=config, stream_mode="updates"):
+            async for event in graph.astream(state, config=config, stream_mode="updates"):
                 for node_name, node_output in event.items():
                     print_separator(char="-", length=70)
                     print(f"\033[1;35m[Node Completed: {node_name.upper()}]\033[0m")
@@ -101,7 +101,7 @@ def main():
                     if node_name == "analyzer":
                         print(f"  • \033[1;33mStandalone Query:\033[0m {node_output.get('rewritten_query')}")
                         print(f"  • \033[1;33mRouted Experts:\033[0m {node_output.get('next_agents') or '[] (Direct Response)'}")
-                    elif node_name in ["personnel_worker", "safety_worker", "rag_worker"]:
+                    elif node_name in ["personnel_worker", "doc_worker", "rag_worker"]:
                         results = node_output.get("agent_results") or []
                         for r in results:
                             print(f"  • \033[1;32mExpert Result ({r['agent'].upper()}):\033[0m {r['data']}")
@@ -173,4 +173,5 @@ def main():
             print()
 
 if __name__ == "__main__":
-    main()
+    import asyncio
+    asyncio.run(main())

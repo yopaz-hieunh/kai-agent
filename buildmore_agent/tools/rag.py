@@ -1,27 +1,97 @@
+import logging
+from typing import List
+from pydantic import BaseModel, Field
+
 from langchain_core.tools import tool
+from langchain_core.messages import SystemMessage, HumanMessage
 
-# Mock Database for Safety Standards & Building Codes
-REGULATIONS_DB = {
-    "work at height": "According to Safety Regulation Code 45.2: Any work performed above 2 meters requires a certified safety harness, dual lanyards, and a rescue plan approved by the site safety officer.",
-    "hot work": "According to Fire Prevention Code 12.8: Hot work (welding, cutting, grinding) requires a fire permit, removal of flammable materials within 10 meters, and a dedicated fire watch personnel present with a charged fire extinguisher.",
-    "scaffolding": "According to Construction Standard Code 88.4: Scaffolding must be inspected and green-tagged every 7 days or after any major weather event by a certified competent inspector."
-}
+from buildmore_agent.llm_client import llm
+from buildmore_agent.prompts import RERANKER_PROMPT
+from rag_pipeline.services.search_service import SearchService
+from shared.database import async_session_factory
 
+logger = logging.getLogger(__name__)
+
+class DocumentRelevance(BaseModel):
+    index: int = Field(description="The index of the document (0-based) as listed in the input.")
+    relevance_score: float = Field(description="Relevance score from 0.0 to 10.0.")
+    reason: str = Field(description="Brief reason for the assigned score.")
+
+class RerankerOutput(BaseModel):
+    scores: List[DocumentRelevance] = Field(description="List of document relevance scores.")
 
 @tool
-def lookup_construction_standards(query: str) -> str:
-    """Look up building codes, safety regulations, and construction standards for a given topic or query (e.g., 'work at height', 'hot work', 'scaffolding')."""
-    # Simple keyword match
-    results = []
-    for topic, text in REGULATIONS_DB.items():
-        if topic in query.lower() or query.lower() in topic:
-            results.append(f"[{topic.upper()}] {text}")
-
-    if results:
-        return "\n\n".join(results)
-    return "No specific building codes or safety regulations found for your query. Try searching for 'work at height', 'hot work', or 'scaffolding'."
-
+async def search_construction_standards(query: str) -> str:
+    """Search the vector database for construction standards, regulations, and safety rules (e.g. work at height, scaffolding, PPE requirements)."""
+    search_service = SearchService()
+    
+    # 1. Similarity Search on pgvector
+    try:
+        async with async_session_factory() as db:
+            search_results = await search_service.search(query, top_k=10, db=db, threshold=0.4)
+    except Exception as e:
+        logger.error(f"[RAG Tool] Error searching database: {e}")
+        search_results = []
+        
+    if not search_results:
+        return "Không tìm thấy tài liệu liên quan"
+        
+    # 2. LLM Reranking
+    documents_list = []
+    for idx, doc in enumerate(search_results):
+        documents_list.append(
+            f"--- Document [{idx}] ---\n"
+            f"Title: {doc.document_title}\n"
+            f"Content: {doc.parent_content}\n"
+        )
+    documents_str = "\n".join(documents_list)
+    
+    system_prompt = RERANKER_PROMPT.format(query=query, documents=documents_str)
+    messages = [
+        SystemMessage(content=system_prompt),
+        HumanMessage(content="Hãy chấm điểm mức độ liên quan của các tài liệu trên.")
+    ]
+    
+    structured_llm = llm.with_structured_output(RerankerOutput, include_raw=True)
+    
+    try:
+        response = await structured_llm.ainvoke(messages)
+        parsed = response["parsed"]
+        
+        # Map score back by document index
+        scores_map = {item.index: item.relevance_score for item in parsed.scores}
+        
+        scored_results = []
+        for idx, result in enumerate(search_results):
+            llm_score = scores_map.get(idx, 0.0)
+            scored_results.append((result, llm_score))
+            
+        # Sort descending by LLM relevance score
+        scored_results.sort(key=lambda x: x[1], reverse=True)
+        
+        # Filter out documents below confidence threshold (score < 5.0)
+        filtered_results = [res for res, score in scored_results if score >= 5.0]
+        
+        # If no documents are relevant, return "Không tìm thấy tài liệu liên quan"
+        if not filtered_results:
+            return "Không tìm thấy tài liệu liên quan"
+        else:
+            filtered_results = filtered_results[:5]
+            
+    except Exception as e:
+        logger.error(f"[RAG Tool] Error during LLM reranking: {e}. Falling back to vector similarity ranking.")
+        filtered_results = search_results[:5]
+        
+    # 3. Format context with citations
+    context_parts = []
+    for idx, doc in enumerate(filtered_results):
+        context_parts.append(
+            f"[{idx+1}] Tài liệu: {doc.document_title}\n"
+            f"Nội dung: {doc.parent_content}\n"
+            f"Độ tương đồng: {doc.score:.4f}"
+        )
+    return "\n\n".join(context_parts)
 
 rag_tools = [
-    lookup_construction_standards
+    search_construction_standards
 ]

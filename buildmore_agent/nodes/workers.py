@@ -2,11 +2,11 @@ import time
 from langchain_core.messages import SystemMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 from buildmore_agent.llm_client import llm
-from buildmore_agent.prompts import WORKER_PERSONNEL_PROMPT, WORKER_SAFETY_PROMPT, WORKER_RAG_PROMPT
+from buildmore_agent.prompts import WORKER_PERSONNEL_PROMPT, WORKER_DOC_PROMPT, WORKER_RAG_PROMPT
 from buildmore_agent.state import AgentState
-from buildmore_agent.tools import personnel_tools, safety_tools, rag_tools
+from buildmore_agent.tools import personnel_tools, doc_tools, rag_tools
 
-def run_personnel_worker(state: AgentState, config: RunnableConfig = None):
+async def run_personnel_worker(state: AgentState, config: RunnableConfig = None):
     query = state.get("rewritten_query") or ""
     
     start_time = time.time()
@@ -19,7 +19,7 @@ def run_personnel_worker(state: AgentState, config: RunnableConfig = None):
         HumanMessage(content=query)
     ]
     
-    response = llm_with_tools.invoke(messages, config=config)
+    response = await llm_with_tools.ainvoke(messages, config=config)
     
     # Execute selected tool(s)
     tool_results = []
@@ -32,7 +32,7 @@ def run_personnel_worker(state: AgentState, config: RunnableConfig = None):
             tool_args = tool_call["args"]
             if tool_name in tool_map:
                 try:
-                    tool_result = tool_map[tool_name].invoke(tool_args)
+                    tool_result = await tool_map[tool_name].ainvoke(tool_args)
                     tool_results.append(str(tool_result))
                 except Exception as e:
                     tool_results.append(f"Error executing tool {tool_name}: {str(e)}")
@@ -62,33 +62,33 @@ def run_personnel_worker(state: AgentState, config: RunnableConfig = None):
         }]
     }
 
-def run_safety_worker(state: AgentState, config: RunnableConfig = None):
+async def run_doc_worker(state: AgentState, config: RunnableConfig = None):
     query = state.get("rewritten_query") or ""
     
     start_time = time.time()
     
     # Direct tool binding
-    llm_with_tools = llm.bind_tools(safety_tools)
+    llm_with_tools = llm.bind_tools(doc_tools)
     
     messages = [
-        SystemMessage(content=WORKER_SAFETY_PROMPT),
+        SystemMessage(content=WORKER_DOC_PROMPT),
         HumanMessage(content=query)
     ]
     
-    response = llm_with_tools.invoke(messages, config=config)
+    response = await llm_with_tools.ainvoke(messages, config=config)
     
     # Execute selected tool(s)
     tool_results = []
     tool_call_count = len(response.tool_calls)
     
     if response.tool_calls:
-        tool_map = {tool.name: tool for tool in safety_tools}
+        tool_map = {tool.name: tool for tool in doc_tools}
         for tool_call in response.tool_calls:
             tool_name = tool_call["name"]
             tool_args = tool_call["args"]
             if tool_name in tool_map:
                 try:
-                    tool_result = tool_map[tool_name].invoke(tool_args)
+                    tool_result = await tool_map[tool_name].ainvoke(tool_args)
                     tool_results.append(str(tool_result))
                 except Exception as e:
                     tool_results.append(f"Error executing tool {tool_name}: {str(e)}")
@@ -106,19 +106,19 @@ def run_safety_worker(state: AgentState, config: RunnableConfig = None):
     output_tokens = usage.get("output_tokens", 0)
     
     return {
-        "agent_results": [{"agent": "safety", "data": final_content}],
+        "agent_results": [{"agent": "doc", "data": final_content}],
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
         "tool_call_count": tool_call_count,
         "node_metrics": [{
-            "node": "Worker (Safety)",
+            "node": "Worker (Doc)",
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "duration": round(duration, 2)
         }]
     }
 
-def run_rag_worker(state: AgentState, config: RunnableConfig = None):
+async def run_rag_worker(state: AgentState, config: RunnableConfig = None):
     query = state.get("rewritten_query") or ""
     
     start_time = time.time()
@@ -131,7 +131,7 @@ def run_rag_worker(state: AgentState, config: RunnableConfig = None):
         HumanMessage(content=query)
     ]
     
-    response = llm_with_tools.invoke(messages, config=config)
+    response = await llm_with_tools.ainvoke(messages, config=config)
     
     # Execute selected tool(s)
     tool_results = []
@@ -144,7 +144,7 @@ def run_rag_worker(state: AgentState, config: RunnableConfig = None):
             tool_args = tool_call["args"]
             if tool_name in tool_map:
                 try:
-                    tool_result = tool_map[tool_name].invoke(tool_args)
+                    tool_result = await tool_map[tool_name].ainvoke(tool_args)
                     tool_results.append(str(tool_result))
                 except Exception as e:
                     tool_results.append(f"Error executing tool {tool_name}: {str(e)}")

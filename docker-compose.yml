@@ -1,0 +1,98 @@
+services:
+  # PostgreSQL database with pgvector extension
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: kai_postgres
+    restart: always
+    environment:
+      POSTGRES_DB: kai_rag
+      POSTGRES_USER: kai_user
+      POSTGRES_PASSWORD: kai_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kai_user -d kai_rag"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Adminer database administration tool
+  adminer:
+    image: adminer:latest
+    container_name: kai_adminer
+    restart: always
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+
+  # FastAPI RAG Knowledge Processing service
+  app:
+    build: .
+    container_name: kai_rag_app
+    restart: always
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://kai_user:kai_password@postgres:5432/kai_rag
+      - MOCK_SERVER_URL=http://mock_server:8001
+    volumes:
+      - ./uploads:/app/uploads
+      - ./rag_pipeline:/app/rag_pipeline
+      - ./shared:/app/shared
+      - ./app.py:/app/app.py
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Mock API Server for Tools (Personnel, Docs)
+  mock_server:
+    build: .
+    container_name: kai_mock_server
+    restart: always
+    ports:
+      - "8001:8001"
+    command: ["uv", "run", "uvicorn", "mock_server:app", "--host", "0.0.0.0", "--port", "8001"]
+    volumes:
+      - ./mock_server.py:/app/mock_server.py
+
+  # Gradio UI Frontend
+  gradio_app:
+    build: .
+    container_name: kai_gradio_app
+    restart: always
+    ports:
+      - "7860:7860"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://kai_user:kai_password@postgres:5432/kai_rag
+      - MOCK_SERVER_URL=http://mock_server:8001
+    command: ["uv", "run", "python", "gradio_app.py"]
+    volumes:
+      - ./gradio_app.py:/app/gradio_app.py
+      - ./buildmore_agent:/app/buildmore_agent
+      - ./rag_pipeline:/app/rag_pipeline
+      - ./shared:/app/shared
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock_server:
+        condition: service_started
+
+  # Dozzle Log Monitoring Service
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: kai_dozzle
+    restart: always
+    ports:
+      - "8888:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+volumes:
+  pgdata:

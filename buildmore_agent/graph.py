@@ -1,9 +1,13 @@
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import Send
 from buildmore_agent.state import AgentState
-from buildmore_agent.nodes.analyzer import analyzer_node
-from buildmore_agent.nodes.workers import run_personnel_worker, run_safety_worker, run_rag_worker
-from buildmore_agent.nodes.synthesizer import synthesizer_node
+from buildmore_agent.nodes import (
+    analyzer_node,
+    run_personnel_worker,
+    run_doc_worker,
+    run_rag_worker,
+    synthesizer_node
+)
 
 # Hàm định tuyến động (Dynamic Fan-out)
 def continue_to_workers(state: AgentState):
@@ -19,8 +23,8 @@ def continue_to_workers(state: AgentState):
     for agent_name in agents:
         if agent_name == "personnel_agent":
             sends.append(Send("personnel_worker", state))
-        elif agent_name == "safety_agent":
-            sends.append(Send("safety_worker", state))
+        elif agent_name == "doc_agent":
+            sends.append(Send("doc_worker", state))
         elif agent_name == "rag_agent":
             sends.append(Send("rag_worker", state))
             
@@ -32,7 +36,7 @@ def build_graph():
     # Thêm Nodes
     workflow.add_node("analyzer", analyzer_node)
     workflow.add_node("personnel_worker", run_personnel_worker)
-    workflow.add_node("safety_worker", run_safety_worker)
+    workflow.add_node("doc_worker", run_doc_worker)
     workflow.add_node("rag_worker", run_rag_worker)
     workflow.add_node("synthesizer", synthesizer_node)
     
@@ -43,12 +47,12 @@ def build_graph():
     workflow.add_conditional_edges(
         "analyzer",
         continue_to_workers,
-        ["personnel_worker", "safety_worker", "rag_worker", "synthesizer"]
+        ["personnel_worker", "doc_worker", "rag_worker", "synthesizer"]
     )
     
     # Fan-in: Các workers chạy xong đều hội tụ về Synthesizer
     workflow.add_edge("personnel_worker", "synthesizer")
-    workflow.add_edge("safety_worker", "synthesizer")
+    workflow.add_edge("doc_worker", "synthesizer")
     workflow.add_edge("rag_worker", "synthesizer")
     
     # Kết thúc

@@ -3,8 +3,13 @@ from enum import Enum
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel
 from datetime import datetime
+import unicodedata
 
 app = FastAPI(title="BuildMore Mock API", description="Mock server for AI Agent Tools")
+
+def remove_accents(input_str: str) -> str:
+    nfkd_form = unicodedata.normalize('NFKD', input_str)
+    return "".join([c for c in nfkd_form if not unicodedata.combining(c)]).lower()
 
 # ==========================================
 # 1. Enums & Schemas
@@ -220,9 +225,9 @@ async def get_allocations(
     results = MOCK_ALLOCATIONS
     
     if site_name:
-        results = [r for r in results if site_name.lower() in r["site_name"].lower()]
+        results = [r for r in results if remove_accents(site_name) in remove_accents(r["site_name"])]
     if personnel_name:
-        results = [r for r in results if personnel_name.lower() in r["personnel_name"].lower()]
+        results = [r for r in results if remove_accents(personnel_name) in remove_accents(r["personnel_name"])]
         
     return {"status": "success", "data": results}
 
@@ -237,33 +242,33 @@ async def get_free_resources(
     
     if skill:
         # Check if the keyword exists in the skills array
-        results = [r for r in results if any(skill.lower() in s.lower() for s in r["skills"])]
+        results = [r for r in results if any(remove_accents(skill) in remove_accents(s) for s in r["skills"])]
         
     return {"status": "success", "data": results}
 
 # ==========================================
-# 4. Endpoints for Problem 2: Safety Docs
+# 4. Endpoints for Problem 2: Site & Project Docs
 # ==========================================
-@app.get("/api/safety-docs")
-async def search_safety_docs(
+@app.get("/api/docs")
+async def search_site_docs(
     query_category: DocQueryCategory = Query(..., description="Query category: ALL, MISSING, EXPIRING"),
     site_name: Optional[str] = Query(None, description="Site name"),
     contractor_name: Optional[str] = Query(None, description="Contractor name")
 ):
-    """Search safety documents based on status"""
+    """Search site documents based on status"""
     results = MOCK_SAFETY_DOCS
     
     if site_name:
-        results = [r for r in results if site_name.lower() in r["site_name"].lower()]
+        results = [r for r in results if remove_accents(site_name) in remove_accents(r["site_name"])]
     if contractor_name:
-        results = [r for r in results if contractor_name.lower() in r["contractor_name"].lower()]
+        results = [r for r in results if remove_accents(contractor_name) in remove_accents(r["contractor_name"])]
         
     if query_category != DocQueryCategory.ALL:
         results = [r for r in results if r["status"] == query_category.value]
         
     return {"status": "success", "data": results}
 
-@app.get("/api/safety-docs/details")
+@app.get("/api/docs/details")
 async def get_doc_details(
     document_name: str = Query(..., description="Document name or ID"),
     site_name: Optional[str] = Query(None, description="Site name")
@@ -271,8 +276,8 @@ async def get_doc_details(
     """Get details and review history of a document (includes AI hint)"""
     # Handle fuzzy search in the mock dictionary
     for doc_key, details in MOCK_DOC_DETAILS.items():
-        if document_name.lower() in doc_key.lower():
-            if site_name and site_name.lower() not in details["site_name"].lower():
+        if remove_accents(document_name) in remove_accents(doc_key):
+            if site_name and remove_accents(site_name) not in remove_accents(details["site_name"]):
                 continue
             return {"status": "success", "data": details}
             

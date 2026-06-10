@@ -2,18 +2,20 @@ import requests
 from typing import Optional
 from langchain_core.tools import tool
 
-API_BASE_URL = "http://127.0.0.1:8000"
+import os
+
+API_BASE_URL = os.getenv("MOCK_SERVER_URL", "http://127.0.0.1:8001")
 
 @tool
-def get_permit_status(site_name: str) -> str:
-    """Get the overall safety documents permit status for a specific site name."""
+def get_document_permit_status(site_name: str) -> str:
+    """Get the overall document and permit compliance status for a specific site name."""
     try:
-        # Search safety docs for this site
-        resp = requests.get(f"{API_BASE_URL}/api/safety-docs", params={"query_category": "ALL", "site_name": site_name}, timeout=5)
+        # Search site docs for this site
+        resp = requests.get(f"{API_BASE_URL}/api/docs", params={"query_category": "ALL", "site_name": site_name}, timeout=5)
         if resp.status_code == 200:
             docs = resp.json().get("data", [])
             if not docs:
-                return f"No safety permit status found for site matching '{site_name}'."
+                return f"No document permit status found for site matching '{site_name}'."
             
             # Count statuses
             missing = [d for d in docs if d["status"] == "MISSING"]
@@ -22,28 +24,28 @@ def get_permit_status(site_name: str) -> str:
             # Extract actual site name
             actual_site = docs[0]["site_name"]
             
-            summary = f"Permit status summary for site '{actual_site}':\n"
-            summary += f"- Total active safety documents: {len(docs)}\n"
+            summary = f"Document status summary for site '{actual_site}':\n"
+            summary += f"- Total active documents/permits: {len(docs)}\n"
             summary += f"- Missing documents: {len(missing)}\n"
             summary += f"- Expiring documents: {len(expiring)}\n"
             
             if missing or expiring:
-                summary += "Status: NEED ATTENTION. Some safety documents are missing or expiring."
+                summary += "Status: NEED ATTENTION. Some files or permits are missing or expiring."
             else:
-                summary += "Status: OK. All checked safety documents are active."
+                summary += "Status: OK. All checked documents are active."
             return summary
     except Exception as e:
-        return f"Error connecting to safety API: {str(e)}"
+        return f"Error connecting to document API: {str(e)}"
 
-    return f"No permit found for site matching '{site_name}'."
+    return f"No documents found for site matching '{site_name}'."
 
 @tool
-def get_safety_documents(
+def get_site_documents(
     query_category: str = "ALL",
     site_name: Optional[str] = None,
     contractor_name: Optional[str] = None
 ) -> str:
-    """Get the list of safety documents and their status. You can filter by category ('ALL', 'MISSING', 'EXPIRING'), site name, or contractor name."""
+    """Get the list of site documents, files, and permits. You can filter by category ('ALL', 'MISSING', 'EXPIRING'), site name, or contractor name."""
     params = {"query_category": query_category}
     if site_name:
         params["site_name"] = site_name
@@ -51,7 +53,7 @@ def get_safety_documents(
         params["contractor_name"] = contractor_name
 
     try:
-        resp = requests.get(f"{API_BASE_URL}/api/safety-docs", params=params, timeout=5)
+        resp = requests.get(f"{API_BASE_URL}/api/docs", params=params, timeout=5)
         if resp.status_code == 200:
             docs = resp.json().get("data", [])
             if not docs:
@@ -59,9 +61,9 @@ def get_safety_documents(
                 if site_name: filters.append(f"site '{site_name}'")
                 if contractor_name: filters.append(f"contractor '{contractor_name}'")
                 filters_str = f" for {' and '.join(filters)}" if filters else ""
-                return f"No {query_category.lower()} safety documents found{filters_str}."
+                return f"No {query_category.lower()} documents found{filters_str}."
             
-            lines = [f"Safety Documents ({query_category} status):"]
+            lines = [f"Site Documents ({query_category} status):"]
             for d in docs:
                 extra = ""
                 if "days_remaining" in d:
@@ -76,21 +78,21 @@ def get_safety_documents(
                 )
             return "\n".join(lines)
     except Exception as e:
-        return f"Error connecting to safety API: {str(e)}"
+        return f"Error connecting to document API: {str(e)}"
 
 @tool
 def get_document_rejection_reason(document_name: str, site_name: Optional[str] = None) -> str:
-    """Get full details, review comments, and reasons why a specific safety document name or ID was rejected or requires revision."""
+    """Get details, review comments, signatures, and reasons why a specific document or permit was rejected or requires revision."""
     try:
         params = {"document_name": document_name}
         if site_name:
             params["site_name"] = site_name
             
-        resp = requests.get(f"{API_BASE_URL}/api/safety-docs/details", params=params, timeout=5)
+        resp = requests.get(f"{API_BASE_URL}/api/docs/details", params=params, timeout=5)
         if resp.status_code == 200:
             res_data = resp.json()
             if res_data.get("status") == "error":
-                return f"No safety document details found matching '{document_name}'."
+                return f"No document details found matching '{document_name}'."
             
             data = res_data.get("data", {})
             reviews = data.get("latest_reviews", [])
@@ -112,12 +114,12 @@ def get_document_rejection_reason(document_name: str, site_name: Optional[str] =
                 f"- Latest Reviews:{reviews_str}"
             )
     except Exception as e:
-        return f"Error connecting to safety API: {str(e)}"
+        return f"Error connecting to document API: {str(e)}"
 
-    return f"No safety document found matching '{document_name}'."
+    return f"No document found matching '{document_name}'."
 
-safety_tools = [
-    get_permit_status,
-    get_safety_documents,
+doc_tools = [
+    get_document_permit_status,
+    get_site_documents,
     get_document_rejection_reason
 ]

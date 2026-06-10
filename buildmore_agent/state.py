@@ -9,6 +9,9 @@ class AgentState(TypedDict):
     history_summary: str
     rewritten_query: str
     
+    # Suggest Messages
+    suggest_messages: List[str]
+    
     # Fan-out / Fan-in Routing
     next_agents: List[str] 
     agent_results: Annotated[List[Dict[str, Any]], operator.add] 
