@@ -3,6 +3,7 @@ from rag_pipeline.processors.txt_processor import TXTProcessor
 from rag_pipeline.processors.docx_processor import DOCXProcessor
 from rag_pipeline.processors.pdf_processor import PDFProcessor
 from rag_pipeline.processors.tabular_processor import TabularProcessor
+from rag_pipeline.processors.url_processor import URLProcessor
 
 __all__ = [
     "BaseProcessor",
@@ -12,4 +13,5 @@ __all__ = [
     "DOCXProcessor",
     "PDFProcessor",
     "TabularProcessor",
+    "URLProcessor",
 ]

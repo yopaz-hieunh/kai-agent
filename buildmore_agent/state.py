@@ -16,6 +16,9 @@ class AgentState(TypedDict):
     next_agents: List[str] 
     agent_results: Annotated[List[Dict[str, Any]], operator.add] 
     
+    # FAQ Match
+    faq_match: Dict[str, Any]
+    
     # Metrics (Cộng dồn từ các worker chạy song song)
     input_tokens: Annotated[int, operator.add]
     output_tokens: Annotated[int, operator.add]

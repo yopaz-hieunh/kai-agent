@@ -24,6 +24,16 @@ async def synthesizer_node(state: AgentState, config: RunnableConfig = None):
     rewritten_query = state.get("rewritten_query") or ""
     current_date = state.get("current_date") or datetime.now().strftime("%Y-%m-%d")
     
+    # 1. Determine user query early
+    user_query = rewritten_query
+    if not user_query:
+        messages_list = list(state.get("messages", []))
+        for msg in reversed(messages_list):
+            if msg.type == "human" or isinstance(msg, HumanMessage):
+                user_query = msg.content
+                break
+                
+    # 2. Proceed with normal synthesis
     if not agent_results:
         # LLM answers normally based on the original conversation and user's query (greeting)
         messages_list = list(state.get("messages", []))

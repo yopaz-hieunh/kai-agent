@@ -30,4 +30,23 @@ dependencies = [
     "tenacity>=9.0.0",
     "python-multipart>=0.0.20",
     "pydantic-settings>=2.8.0",
+    "celery[redis]>=5.4.0",
+    "firecrawl-py>=1.0.0",
+    "psycopg2-binary>=2.9.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=5.0.0",
+    "httpx>=0.28.0",
 ]
+
+[tool.pytest.ini_options]
+testpaths = [
+    "tests/test_knowledge",
+    "tests/test_agent_faq.py"
+]
+filterwarnings = [
+    "ignore:builtin type .* has no __module__ attribute:DeprecationWarning",
+    "ignore:.*langchain-community.*:DeprecationWarning",
+    "ignore:Field name .* shadows an attribute in parent:UserWarning:firecrawl",
+]
+

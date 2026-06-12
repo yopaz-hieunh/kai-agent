@@ -17,7 +17,10 @@ load_dotenv()
 
 # Import Base and models
 from shared.database import Base
-from rag_pipeline.models import Document, ParentChunk, ChildChunk
+from rag_pipeline.models import (
+    Folder, Knowledge, File, WebUrl, Faq, Article,
+    KnowledgeCost, ParentChunk, ChildChunk
+)
 from shared.config import settings
 
 # this is the Alembic Config object, which provides

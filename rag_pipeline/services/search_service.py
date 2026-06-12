@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 
-from rag_pipeline.models import Document, ParentChunk, ChildChunk
+from rag_pipeline.models import Knowledge, ParentChunk, ChildChunk
 from rag_pipeline.api.schemas.search import SearchResult
 from rag_pipeline.services.embedding_service import EmbeddingService
 
@@ -45,16 +45,16 @@ class SearchService:
                 ChildChunk.content.label("child_content"),
                 ParentChunk.id.label("parent_chunk_id"),
                 ParentChunk.content.label("parent_content"),
-                Document.title.label("document_title"),
-                Document.id.label("document_id"),
+                Knowledge.name.label("document_title"),
+                Knowledge.id.label("document_id"),
                 similarity_score.label("score"),
                 ChildChunk.token_count.label("token_count"),
                 ChildChunk.embedding_cost.label("embedding_cost"),
                 ParentChunk.metadata_.label("parent_metadata")
             )
             .join(ParentChunk, ChildChunk.parent_chunk_id == ParentChunk.id)
-            .join(Document, ParentChunk.document_id == Document.id)
-            .where(similarity_score >= threshold)
+            .join(Knowledge, ParentChunk.knowledge_id == Knowledge.id)
+            .where(similarity_score >= threshold, Knowledge.is_deleted == False)
             .order_by(cosine_distance)
             .limit(top_k)
         )

@@ -20,12 +20,46 @@ class DocumentRelevance(BaseModel):
 class RerankerOutput(BaseModel):
     scores: List[DocumentRelevance] = Field(description="List of document relevance scores.")
 
+async def find_faq_match(query: str) -> dict | None:
+    """Check the database to see if the user query matches a question in the FAQ table with similarity >= 0.85."""
+    from rag_pipeline.models import Faq
+    from rag_pipeline.services.embedding_service import EmbeddingService
+    from sqlalchemy import select
+    
+    embedding_service = EmbeddingService()
+    try:
+        async with async_session_factory() as db:
+            query_vector = await embedding_service.embed_single(query)
+            if query_vector:
+                cosine_dist = Faq.question_embedding.cosine_distance(query_vector)
+                similarity = 1.0 - cosine_dist
+                
+                faq_stmt = (
+                    select(Faq.question, Faq.answer, similarity.label("score"))
+                    .where(Faq.is_deleted == False, Faq.question_embedding != None)
+                    .order_by(cosine_dist)
+                    .limit(1)
+                )
+                faq_res = await db.execute(faq_stmt)
+                faq_match = faq_res.first()
+                
+                if faq_match and faq_match.score >= 0.85:
+                    logger.info(f"[FAQ Match] Highly similar FAQ match found (score: {faq_match.score:.4f}): '{faq_match.question}'")
+                    return {
+                        "question": faq_match.question,
+                        "answer": faq_match.answer,
+                        "score": float(faq_match.score)
+                    }
+    except Exception as e:
+        logger.error(f"[FAQ Match] Error checking FAQ database: {e}")
+    return None
+
 @tool
 async def search_construction_standards(query: str) -> str:
     """Search the vector database for construction standards, regulations, and safety rules (e.g. work at height, scaffolding, PPE requirements)."""
     search_service = SearchService()
     
-    # 1. Similarity Search on pgvector
+    # 2. Similarity Search on pgvector
     try:
         async with async_session_factory() as db:
             search_results = await search_service.search(query, top_k=10, db=db, threshold=0.4)

@@ -40,6 +40,7 @@ services:
     environment:
       - DATABASE_URL=postgresql+asyncpg://kai_user:kai_password@postgres:5432/kai_rag
       - MOCK_SERVER_URL=http://mock_server:8001
+      - REDIS_URL=redis://redis:6379/0
     volumes:
       - ./uploads:/app/uploads
       - ./rag_pipeline:/app/rag_pipeline
@@ -94,5 +95,48 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
 
+  # Redis for Celery Broker & Backend
+  redis:
+    image: redis:7-alpine
+    container_name: kai_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  # Celery Worker for background knowledge processing
+  celery_worker:
+    build: .
+    container_name: kai_celery_worker
+    restart: always
+    command: ["uv", "run", "celery", "-A", "rag_pipeline.celery_app", "worker", "--loglevel=info", "--pool=threads", "--concurrency=4"]
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://kai_user:kai_password@postgres:5432/kai_rag
+      - REDIS_URL=redis://redis:6379/0
+    volumes:
+      - ./uploads:/app/uploads
+      - ./rag_pipeline:/app/rag_pipeline
+      - ./shared:/app/shared
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  # Flower Celery monitoring tool
+  flower:
+    image: mher/flower:latest
+    container_name: kai_flower
+    restart: always
+    command: ["celery", "--broker=redis://redis:6379/0", "flower"]
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
+
 volumes:
   pgdata:
+  redis_data:

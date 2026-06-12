@@ -14,7 +14,7 @@ logging.getLogger("rag_pipeline").setLevel(logging.INFO)
 # Load env variables before importing settings
 load_dotenv()
 
-from rag_pipeline.api.documents import router as documents_router
+from rag_pipeline.api.knowledge import router as knowledge_router
 from rag_pipeline.api.search import router as search_router
 
 # Initialize FastAPI application
@@ -34,7 +34,7 @@ app.add_middleware(
 )
 
 # Include routers directly
-app.include_router(documents_router, prefix="/api/v1")
+app.include_router(knowledge_router, prefix="/api/v1")
 app.include_router(search_router, prefix="/api/v1")
 
 # Health check endpoint

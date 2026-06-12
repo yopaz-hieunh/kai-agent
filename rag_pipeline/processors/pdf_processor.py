@@ -132,6 +132,7 @@ class PDFProcessor(BaseProcessor):
     async def create_parent_chunks(self, content: str, file_name: str) -> List[ParentChunkData]:
         """Splits raw PDF extracted markdown text into parent chunks."""
         splitter = RecursiveCharacterTextSplitter.from_tiktoken_encoder(
+            encoding_name="o200k_base",
             model_name="text-embedding-3-small",
             chunk_size=settings.MAX_PARENT_TOKENS,
             chunk_overlap=settings.PARENT_OVERLAP_TOKENS,

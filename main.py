@@ -78,7 +78,7 @@ async def main():
             state["next_agents"] = []
             state["agent_results"] = []
             state["node_metrics"] = []
-            state["audio_path"] = audio_path
+            state["audio_path"] = ""
             
             # Reset metrics in the state for the new turn so they don't carry over
             state["input_tokens"] = 0

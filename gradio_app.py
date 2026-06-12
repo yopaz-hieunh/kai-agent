@@ -85,19 +85,45 @@ async def process_query(message, state):
                         yield final_response, tool_logs, suggest_messages
 
                     if node_name == "analyzer":
-                        rewritten = node_output.get("rewritten_query", "")
-                        next_agents = node_output.get("next_agents") or []
-                        routed_str = ", ".join([a.replace("_agent", "").upper(
-                        ) for a in next_agents]) if next_agents else "Không cần sub-agent"
-                        metrics = node_output.get("node_metrics") or []
+                        faq_match = node_output.get("faq_match")
+                        if faq_match:
+                            # Get matched answer and suggestions from the analyzer node output
+                            answer = faq_match.get("answer", "")
+                            suggest_messages = node_output.get("suggest_messages") or []
+                            
+                            tool_logs += f"💡 **Khớp FAQ Câu Hỏi Thường Gặp (Bypass LLM)**\n"
+                            tool_logs += f"- Câu hỏi tương đồng: *\"{faq_match.get('question')}\"*\n"
+                            tool_logs += f"- Độ tương đồng: `{faq_match.get('score'):.4f}`\n\n"
+                            
+                            # Simulate typing streaming effect
+                            import asyncio
+                            words = answer.split(" ")
+                            for i in range(len(words)):
+                                final_response = " ".join(words[:i+1])
+                                yield final_response, tool_logs, suggest_messages
+                                await asyncio.sleep(0.03)
+                                
+                            metrics = node_output.get("node_metrics") or []
+                            if metrics:
+                                tool_logs += f"📊 **Thống kê hiệu năng (Node Metrics):**\n"
+                                for m in metrics:
+                                    tool_logs += f"- **{m['node']}**: {m['duration']}s | Input: {m['input_tokens']} | Output: {m['output_tokens']}\n"
+                                tool_logs += "\n---\n\n"
+                                yield final_response, tool_logs, suggest_messages
+                        else:
+                            rewritten = node_output.get("rewritten_query", "")
+                            next_agents = node_output.get("next_agents") or []
+                            routed_str = ", ".join([a.replace("_agent", "").upper(
+                            ) for a in next_agents]) if next_agents else "Không cần sub-agent"
+                            metrics = node_output.get("node_metrics") or []
 
-                        tool_logs += f"🔍 **Phân tích & Định Tuyến**:\n"
-                        tool_logs += f"- Yêu cầu độc lập: *\"{rewritten}\"*\n"
-                        tool_logs += f"- Phân bổ Sub-agent: `{routed_str}`\n\n"
-                        if metrics:
-                            tool_logs += f"📊 **Hiệu năng:** {metrics[-1]['duration']}s | In: {metrics[-1]['input_tokens']} | Out: {metrics[-1]['output_tokens']}\n\n"
-                        tool_logs += "---\n\n"
-                        yield final_response, tool_logs, suggest_messages
+                            tool_logs += f"🔍 **Phân tích & Định Tuyến**:\n"
+                            tool_logs += f"- Yêu cầu độc lập: *\"{rewritten}\"*\n"
+                            tool_logs += f"- Phân bổ Sub-agent: `{routed_str}`\n\n"
+                            if metrics:
+                                tool_logs += f"📊 **Hiệu năng:** {metrics[-1]['duration']}s | In: {metrics[-1]['input_tokens']} | Out: {metrics[-1]['output_tokens']}\n\n"
+                            tool_logs += "---\n\n"
+                            yield final_response, tool_logs, suggest_messages
 
                     elif node_name in ["personnel_worker", "doc_worker", "rag_worker"]:
                         agent_name = node_name.replace("_worker", "").upper()

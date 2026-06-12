@@ -33,6 +33,7 @@ class TXTProcessor(BaseProcessor):
         token_count = self.count_tokens(content)
         logger.info(f"[TXTProcessor] Splitting content into parent chunks. Total characters: {len(content)}, Est. tokens: {token_count}")
         splitter = RecursiveCharacterTextSplitter.from_tiktoken_encoder(
+            encoding_name="o200k_base",
             model_name="text-embedding-3-small",
             chunk_size=settings.MAX_PARENT_TOKENS,
             chunk_overlap=settings.PARENT_OVERLAP_TOKENS,

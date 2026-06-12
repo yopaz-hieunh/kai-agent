@@ -12,6 +12,10 @@ from buildmore_agent.nodes import (
 # Hàm định tuyến động (Dynamic Fan-out)
 def continue_to_workers(state: AgentState):
     """Đọc mảng next_agents và phân tán (Send) công việc đến các Node tương ứng."""
+    # Nếu khớp FAQ từ Analyzer, đi thẳng tới END
+    if state.get("faq_match"):
+        return END
+        
     agents = state.get("next_agents", [])
     
     # Nếu mảng rỗng (câu hỏi xã giao), đi thẳng tới Synthesizer
@@ -47,7 +51,7 @@ def build_graph():
     workflow.add_conditional_edges(
         "analyzer",
         continue_to_workers,
-        ["personnel_worker", "doc_worker", "rag_worker", "synthesizer"]
+        ["personnel_worker", "doc_worker", "rag_worker", "synthesizer", END]
     )
     
     # Fan-in: Các workers chạy xong đều hội tụ về Synthesizer
