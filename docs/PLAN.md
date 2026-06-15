@@ -101,7 +101,7 @@ import os
 from langchain_openai import ChatOpenAI
 
 # Bắt buộc dùng gpt-5-mini theo yêu cầu
-llm = ChatOpenAI(model="gpt-5-mini", temperature=0)
+llm = ChatOpenAI(model="gpt-5-mini")
 ```
 
 

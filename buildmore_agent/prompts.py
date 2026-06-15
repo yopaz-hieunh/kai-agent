@@ -12,10 +12,11 @@ EXPERTS FOR ROUTING (next_agents):
 
 RULES FOR ROUTING:
 - Return an empty array [] if the query is just a social greeting or general conversation (e.g., Hi, Hello, Thanks, How are you).
-- If the query requires info from multiple experts (e.g., "Is Michael Smith available and are there any missing documents at Landmark 81?"), route to both: ["personnel_agent", "doc_agent"].
-- If the query asks who is assigned/working at a specific site (e.g. Metro Ben Thanh) or looking for free plumbers, route to 'personnel_agent'.
-- If the query asks about contractor document statuses (e.g. Hoa Binh, Coteccons) or rejection reasons for a permit/document, route to 'doc_agent'.
-- If the query asks about safety regulations, safety rules, principles of safety, or construction standards (e.g. "Quy định an toàn khi làm việc trên cao là gì?"), route to 'rag_agent'.
+- For any valid construction query that is routed to expert agents, you MUST ALWAYS include 'rag_agent' in next_agents to look up relevant standards/codes/documents in the vector DB, alongside any other specific experts needed.
+- If the query requires info from multiple experts (e.g., "Is Michael Smith available and are there any missing documents at Landmark 81?"), route to: ["personnel_agent", "doc_agent", "rag_agent"].
+- If the query asks who is assigned/working at a specific site or looking for free plumbers, route to: ["personnel_agent", "rag_agent"].
+- If the query asks about contractor document statuses or rejection reasons for a permit/document, route to: ["doc_agent", "rag_agent"].
+- If the query asks about safety regulations, safety rules, principles of safety, or construction standards, route to: ["rag_agent"].
 
 ### CRITICAL SECURITY & DOMAIN LIMIT RULES (PROMPT INJECTION PROTECTION):
 - You are strictly a construction domain assistant.
@@ -46,7 +47,8 @@ EXPERTS:
 
 RULES:
 - Return an empty array [] if the query is just a social greeting (e.g., Hi, Hello).
-- If the query is complex (e.g., "Is Mr. A available and how are his site permits?"), return ["personnel_agent", "doc_agent"].
+- For any valid query, you MUST ALWAYS include 'rag_agent' to search the vector DB for related regulations, in addition to any other specific agents if needed.
+- If the query is complex (e.g., "Is Mr. A available and how are his site permits?"), return ["personnel_agent", "doc_agent", "rag_agent"].
 """
 
 WORKER_PERSONNEL_PROMPT = """You are a premium Construction Personnel & Dispatch expert. Your job is to select the best tools and parameters to retrieve precise personnel data.

@@ -37,6 +37,8 @@ dependencies = [
     "pytest-asyncio>=0.24.0",
     "pytest-cov>=5.0.0",
     "httpx>=0.28.0",
+    "gtts>=2.5.4",
+    "opencv-python>=4.13.0.92",
 ]
 
 [tool.pytest.ini_options]

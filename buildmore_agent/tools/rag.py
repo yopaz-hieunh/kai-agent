@@ -62,7 +62,7 @@ async def search_construction_standards(query: str) -> str:
     # 2. Similarity Search on pgvector
     try:
         async with async_session_factory() as db:
-            search_results = await search_service.search(query, top_k=10, db=db, threshold=0.4)
+            search_results = await search_service.search(query, top_k=20, db=db, threshold=0.3)
     except Exception as e:
         logger.error(f"[RAG Tool] Error searching database: {e}")
         search_results = []

@@ -20,13 +20,18 @@ class KnowledgeService:
         file: UploadFile,
         company_id: UUID | None,
         created_by: UUID | None,
-        db: AsyncSession
+        db: AsyncSession,
+        process_mode: str = "default"
     ) -> Knowledge:
         """Saves file to disk, creates File + Knowledge records, and dispatches Celery task."""
         file_bytes = await file.read()
+        file_name = file.filename or ""
+        extension = os.path.splitext(file_name.lower())[1]
+
+        if extension in {".mp3", ".mp4"} and len(file_bytes) > 25 * 1024 * 1024:
+            raise ValueError("File MP3/MP4 không được vượt quá 25 MB")
+
         file_hash = hashlib.sha256(file_bytes).hexdigest()
-        
-        file_name = file.filename
         unique_file_name = f"{file_hash}_{file_name}"
         file_path = os.path.join(settings.UPLOAD_DIR, unique_file_name)
         
@@ -39,6 +44,11 @@ class KnowledgeService:
             
         with open(file_path, "wb") as f:
             f.write(file_bytes)
+
+        file_kind = {
+            ".mp3": "audio",
+            ".mp4": "video",
+        }.get(extension, "document")
             
         # Create File record
         db_file = File(
@@ -46,7 +56,7 @@ class KnowledgeService:
             original_filename=file_name,
             content_type=file.content_type or "application/octet-stream",
             size_bytes=len(file_bytes),
-            file_kind="document",
+            file_kind=file_kind,
             company_id=company_id,
             created_by=created_by
         )
@@ -67,8 +77,12 @@ class KnowledgeService:
         await db.refresh(knowledge)
         
         # Dispatch Celery task
-        from rag_pipeline.tasks import process_file_knowledge
-        process_file_knowledge.delay(str(knowledge.id))
+        if process_mode == "multimodal" and extension == ".mp4":
+            from rag_pipeline.tasks import process_multimodal_video_knowledge
+            process_multimodal_video_knowledge.delay(str(knowledge.id))
+        else:
+            from rag_pipeline.tasks import process_file_knowledge
+            process_file_knowledge.delay(str(knowledge.id))
         
         return knowledge
 
@@ -405,3 +419,48 @@ class KnowledgeService:
             process_article_knowledge.delay(str(knowledge.id))
             
         return knowledge
+
+    async def get_knowledge_chunks(self, knowledge_id: UUID, db: AsyncSession) -> list[dict]:
+        """Retrieves parent and child chunks for a given knowledge ID."""
+        # Query parent chunks
+        stmt = select(ParentChunk).where(
+            ParentChunk.knowledge_id == knowledge_id
+        ).order_by(ParentChunk.chunk_index)
+        res = await db.execute(stmt)
+        parents = res.scalars().all()
+        
+        chunks_data = []
+        for p in parents:
+            # Query child chunks for this parent
+            c_stmt = select(
+                ChildChunk.id,
+                ChildChunk.chunk_index,
+                ChildChunk.content,
+                ChildChunk.token_count,
+                ChildChunk.embedding_cost
+            ).where(
+                ChildChunk.parent_chunk_id == p.id
+            ).order_by(ChildChunk.chunk_index)
+            
+            c_res = await db.execute(c_stmt)
+            children = c_res.all()
+            
+            chunks_data.append({
+                "id": p.id,
+                "chunk_index": p.chunk_index,
+                "content": p.content,
+                "metadata": p.metadata_,
+                "child_chunks": [
+                    {
+                        "id": c.id,
+                        "chunk_index": c.chunk_index,
+                        "content": c.content,
+                        "token_count": c.token_count,
+                        "embedding_cost": float(c.embedding_cost) if c.embedding_cost is not None else 0.0
+                    }
+                    for c in children
+                ]
+            })
+            
+        return chunks_data
+

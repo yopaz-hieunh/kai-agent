@@ -22,7 +22,7 @@ if not os.getenv("OPENAI_API_KEY"):
 set_llm_cache(InMemoryCache())
 
 # Initialize the model as gpt-5.4-nano
-llm = ChatOpenAI(model="gpt-5.4-nano", temperature=0)
+llm = ChatOpenAI(model="gpt-5.4-nano")
 
 # Initialize Langfuse tracing via environment variables auto-discovery
 langfuse_handler = None

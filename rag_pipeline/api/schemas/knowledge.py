@@ -121,3 +121,24 @@ class ArticleCreateRequest(BaseModel):
 class ArticleUpdateRequest(BaseModel):
     title: str
     content: str
+
+
+class ChildChunkSchema(BaseModel):
+    id: UUID
+    chunk_index: int
+    content: str
+    token_count: Optional[int] = None
+    embedding_cost: Optional[float] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ParentChunkResponse(BaseModel):
+    id: UUID
+    chunk_index: int
+    content: str
+    metadata: Dict[str, Any] = {}
+    child_chunks: List[ChildChunkSchema] = []
+
+    model_config = ConfigDict(from_attributes=True)
+

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, status as http_status, Query
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, status as http_status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 from typing import List, Optional
@@ -8,8 +8,9 @@ from rag_pipeline.models import KnowledgeStatus, SourceType
 from rag_pipeline.api.schemas.knowledge import (
     KnowledgeResponse, KnowledgeDetailResponse, KnowledgeListResponse,
     ProcessingStatusResponse, URLCreateRequest, FAQCreateRequest, ArticleCreateRequest,
-    FAQUpdateRequest, ArticleUpdateRequest, URLUpdateRequest
+    FAQUpdateRequest, ArticleUpdateRequest, URLUpdateRequest, ParentChunkResponse
 )
+
 from rag_pipeline.services.knowledge_service import KnowledgeService
 
 router = APIRouter(prefix="/knowledge", tags=["Knowledge"])
@@ -20,6 +21,7 @@ async def upload_file_knowledge(
     file: UploadFile = File(...),
     company_id: Optional[UUID] = None,
     created_by: Optional[UUID] = None,
+    process_mode: Optional[str] = Form("default"),
     db: AsyncSession = Depends(get_db)
 ):
     """Upload a document file to the Knowledge Base."""
@@ -28,9 +30,11 @@ async def upload_file_knowledge(
             file=file,
             company_id=company_id,
             created_by=created_by,
-            db=db
+            db=db,
+            process_mode=process_mode
         )
         return knowledge
+
     except ValueError as e:
         raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
@@ -202,3 +206,17 @@ async def update_url_knowledge(
         raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=http_status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+@router.get("/{id}/chunks", response_model=List[ParentChunkResponse])
+async def get_knowledge_chunks(
+    id: UUID,
+    db: AsyncSession = Depends(get_db)
+):
+    """Retrieve parent and child chunks for a knowledge record (without embeddings)."""
+    try:
+        chunks = await knowledge_service.get_knowledge_chunks(id, db)
+        return chunks
+    except Exception as e:
+        raise HTTPException(status_code=http_status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+

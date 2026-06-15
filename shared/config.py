@@ -11,11 +11,10 @@ class Settings(BaseSettings):
 
     # Redis (Celery broker)
     REDIS_URL: str = "redis://localhost:6379/0"
-
     # OpenAI
     OPENAI_API_KEY: str = ""
-
-    # Firecrawl
+    LLM_MODEL: str = "gpt-5"
+    TRANSCRIPTION_MODEL: str = "whisper-1"
     FIRECRAWL_API_KEY: str = ""
 
     # RAG Configuration

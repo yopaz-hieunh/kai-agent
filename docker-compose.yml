@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: kai_user
       POSTGRES_PASSWORD: kai_password
     ports:
-      - "5433:5432"
+      - "5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -24,7 +24,7 @@ services:
     container_name: kai_adminer
     restart: always
     ports:
-      - "8080:8080"
+      - "8081:8080"
     depends_on:
       - postgres
 
@@ -34,7 +34,7 @@ services:
     container_name: kai_rag_app
     restart: always
     ports:
-      - "8000:8000"
+      - "8001:8000"
     env_file:
       - .env
     environment:
@@ -56,7 +56,7 @@ services:
     container_name: kai_mock_server
     restart: always
     ports:
-      - "8001:8001"
+      - "8002:8001"
     command: ["uv", "run", "uvicorn", "mock_server:app", "--host", "0.0.0.0", "--port", "8001"]
     volumes:
       - ./mock_server.py:/app/mock_server.py
@@ -85,13 +85,38 @@ services:
       mock_server:
         condition: service_started
 
+  # Gradio Upload Demo Frontend
+  gradio_upload_demo:
+    build: .
+    container_name: kai_gradio_upload_demo
+    restart: always
+    ports:
+      - "7861:7861"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://kai_user:kai_password@postgres:5432/kai_rag
+      - MOCK_SERVER_URL=http://mock_server:8001
+      - BACKEND_URL=http://app:8000
+    command: ["uv", "run", "python", "gradio_upload_demo.py"]
+    volumes:
+      - ./gradio_upload_demo.py:/app/gradio_upload_demo.py
+      - ./rag_pipeline:/app/rag_pipeline
+      - ./shared:/app/shared
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock_server:
+        condition: service_started
+
+
   # Dozzle Log Monitoring Service
   dozzle:
     image: amir20/dozzle:latest
     container_name: kai_dozzle
     restart: always
     ports:
-      - "8888:8080"
+      - "8889:8080"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
 
@@ -101,7 +126,7 @@ services:
     container_name: kai_redis
     restart: always
     ports:
-      - "6379:6379"
+      - "6380:6379"
     volumes:
       - redis_data:/data
 
@@ -133,7 +158,7 @@ services:
     restart: always
     command: ["celery", "--broker=redis://redis:6379/0", "flower"]
     ports:
-      - "5555:5555"
+      - "5556:5555"
     depends_on:
       - redis
 

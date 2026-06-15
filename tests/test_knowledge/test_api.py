@@ -187,3 +187,17 @@ async def test_api_updates(client: httpx.AsyncClient, mock_tasks):
     assert update_url_resp.status_code == 200
     assert update_url_resp.json()["name"] == "https://new-url.com"
     mock_tasks["url"].assert_called_once()
+
+
+async def test_api_get_chunks(client: httpx.AsyncClient, mock_tasks):
+    # Create a record
+    response = await client.post("/api/v1/knowledge/faq", json={"question": "Test Chunks", "answer": "Test Chunks Answer"})
+    assert response.status_code == 201
+    k_id = response.json()["id"]
+
+    # Get chunks (should return empty list since worker task hasn't executed)
+    chunks_resp = await client.get(f"/api/v1/knowledge/{k_id}/chunks")
+    assert chunks_resp.status_code == 200
+    assert isinstance(chunks_resp.json(), list)
+    assert len(chunks_resp.json()) == 0
+
